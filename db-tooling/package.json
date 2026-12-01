@@ -1,0 +1,15 @@
+{
+  "name": "edugestion-db-tooling",
+  "private": true,
+  "version": "0.1.0",
+  "engines": { "node": ">=24.11.0" },
+  "scripts": {
+    "generate": "prisma generate --config prisma.config.ts",
+    "migrate": "prisma migrate deploy --config prisma.config.ts",
+    "dev": "prisma migrate dev --config prisma.config.ts"
+  },
+  "dependencies": {
+    "prisma": "^7.0.0",
+    "dotenv": "^17.2.3"
+  }
+}

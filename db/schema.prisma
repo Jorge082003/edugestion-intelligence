@@ -1,0 +1,245 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  COORDINATOR
+  TUTOR
+  VIEWER
+}
+
+enum AlertPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum AlertStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+}
+
+enum InterventionStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Institution {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String       @unique
+  country     String       @default("CO")
+  timezone    String       @default("America/Bogota")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  memberships Membership[]
+  students    Student[]
+  activities  LearningActivity[]
+  periods     AcademicPeriod[]
+  courses     Course[]
+  groups      AcademicGroup[]
+  rules       AlertRule[]
+  alerts      AcademicAlert[]
+  interventions Intervention[]
+  audits      AuditLog[]
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique
+  name         String
+  passwordHash String
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  memberships  Membership[]
+  interventions Intervention[] @relation("InterventionOwner")
+}
+
+model Membership {
+  id            String         @id @default(uuid()) @db.Uuid
+  institutionId String         @db.Uuid
+  userId        String         @db.Uuid
+  role          MembershipRole @default(TUTOR)
+  createdAt     DateTime       @default(now())
+  institution   Institution    @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([institutionId, userId])
+  @@index([userId])
+  @@index([institutionId, role])
+}
+
+model Student {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  externalCode  String?
+  fullName      String
+  email         String?
+  status        String      @default("ACTIVE")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  enrollments   Enrollment[]
+  activities    LearningActivity[]
+  alerts        AcademicAlert[]
+  interventions Intervention[]
+  @@unique([institutionId, externalCode])
+  @@index([institutionId, fullName])
+  @@index([institutionId, email])
+  @@unique([institutionId, id])
+}
+
+model LearningActivity {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  studentId     String      @db.Uuid
+  title         String
+  dueAt         DateTime?
+  submittedAt   DateTime?
+  grade         Decimal?    @db.Decimal(4, 2)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([institutionId, studentId, submittedAt, dueAt])
+  @@unique([institutionId, id])
+}
+
+model AcademicPeriod {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  name          String
+  startsAt      DateTime?
+  endsAt        DateTime?
+  isCurrent     Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  enrollments   Enrollment[]
+  @@unique([institutionId, name])
+  @@index([institutionId, isCurrent])
+  @@unique([institutionId, id])
+}
+
+model Course {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  name          String
+  code          String?
+  createdAt     DateTime    @default(now())
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  groups        AcademicGroup[]
+  @@unique([institutionId, code])
+  @@index([institutionId, name])
+  @@unique([institutionId, id])
+}
+
+model AcademicGroup {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  courseId      String      @db.Uuid
+  name          String
+  tutorUserId   String?     @db.Uuid
+  createdAt     DateTime    @default(now())
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  course        Course      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrollments   Enrollment[]
+  @@unique([institutionId, courseId, name])
+  @@index([institutionId, tutorUserId])
+  @@unique([institutionId, id])
+}
+
+model Enrollment {
+  id            String        @id @default(uuid()) @db.Uuid
+  institutionId String        @db.Uuid
+  studentId     String        @db.Uuid
+  groupId       String        @db.Uuid
+  periodId      String        @db.Uuid
+  averageGrade  Decimal?      @db.Decimal(4, 2)
+  attendancePct Decimal?      @db.Decimal(5, 2)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  group         AcademicGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  period        AcademicPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  @@unique([institutionId, studentId, groupId, periodId])
+  @@index([institutionId, periodId, averageGrade])
+  @@index([institutionId, groupId])
+}
+
+model AlertRule {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  key           String
+  label         String
+  threshold     Decimal     @db.Decimal(7, 2)
+  enabled       Boolean     @default(true)
+  priority      AlertPriority @default(MEDIUM)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  @@unique([institutionId, key])
+}
+
+model AcademicAlert {
+  id            String       @id @default(uuid()) @db.Uuid
+  institutionId String       @db.Uuid
+  studentId     String       @db.Uuid
+  ruleKey       String
+  reason        String
+  explanation   String
+  priority      AlertPriority @default(MEDIUM)
+  status        AlertStatus  @default(OPEN)
+  assignedToId  String?      @db.Uuid
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  closedAt      DateTime?
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  student       Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  interventions Intervention[]
+  @@index([institutionId, status, priority, createdAt])
+  @@index([institutionId, studentId])
+  @@unique([institutionId, id])
+}
+
+model Intervention {
+  id            String             @id @default(uuid()) @db.Uuid
+  institutionId String             @db.Uuid
+  studentId     String             @db.Uuid
+  alertId       String?            @db.Uuid
+  ownerUserId   String             @db.Uuid
+  action        String
+  notes         String?
+  followUpAt    DateTime?
+  outcome       String?
+  status        InterventionStatus @default(IN_PROGRESS)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  institution   Institution        @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  student       Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  alert         AcademicAlert?     @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  owner         User               @relation("InterventionOwner", fields: [ownerUserId], references: [id])
+  @@index([institutionId, status, followUpAt])
+  @@index([institutionId, studentId, createdAt])
+}
+
+model AuditLog {
+  id            String      @id @default(uuid()) @db.Uuid
+  institutionId String      @db.Uuid
+  actorUserId   String?     @db.Uuid
+  action        String
+  entityType    String
+  entityId      String?
+  metadata      Json?
+  createdAt     DateTime    @default(now())
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  @@index([institutionId, createdAt])
+  @@index([institutionId, entityType, entityId])
+}
