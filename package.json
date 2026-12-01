@@ -1,0 +1,69 @@
+{
+  "name": "edugestion-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma de seguimiento académico EduGestión Intelligence",
+  "engines": { "node": ">=24.11.0" },
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "desktop": "npm run build:web && node scripts/stage-desktop.mjs && electron desktop-package",
+    "desktop:stage": "npm run build:web && node scripts/stage-desktop.mjs",
+    "installer": "npm run build:web && node scripts/stage-desktop.mjs && electron-builder --projectDir desktop-package --win nsis --x64",
+    "installer:dir": "electron-builder --win dir --x64",
+    "api": "node --env-file-if-exists=.env api/server.mjs",
+    "frontend": "node scripts/serve.mjs",
+    "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
+    "db:dev": "npm --prefix db-tooling run dev",
+    "db:generate": "npm --prefix db-tooling install && npm --prefix db-tooling run generate",
+    "build:web": "node scripts/build-web.mjs",
+    "deploy:preview": "npm run build:web && netlify deploy --dir site",
+    "deploy:production": "npm run build:web && netlify deploy --prod --dir site"
+  },
+  "devDependencies": {
+    "electron": "42.11.14",
+    "electron-builder": "^26.0.12",
+    "netlify-cli": "^23.0.0"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.0.0",
+    "@prisma/client": "^7.0.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.3"
+  },
+  "build": {
+    "appId": "co.edugestion.intelligence",
+    "productName": "EduGestión Intelligence",
+    "asar": true,
+    "files": [
+      "index.html",
+      "styles.css",
+      "auth.css",
+      "app.js",
+      "remote.js",
+      "config.js",
+      "desktop/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release-artifacts"
+    },
+    "win": {
+      "target": ["nsis"],
+      "artifactName": "EduGestion-Setup-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "EduGestión Intelligence",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

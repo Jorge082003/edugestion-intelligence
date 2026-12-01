@@ -1,0 +1,33 @@
+databases:
+  - name: edugestion-postgres
+    plan: basic-256mb
+    databaseName: edugestion
+    user: edugestion_app
+    region: oregon
+    diskSizeGB: 1
+
+services:
+  - type: web
+    name: edugestion-api
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm install --omit=dev && npm --prefix db-tooling install && npm --prefix db-tooling run generate && node scripts/prune-db-tooling.mjs
+    preDeployCommand: npm run db:migrate
+    startCommand: npm run api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.11.0
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: edugestion-postgres
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false
